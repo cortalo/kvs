@@ -1,4 +1,6 @@
+use std::path::Path;
 use clap::{Parser, Subcommand};
+use kvs::{KvError, KvStore, Result};
 
 #[derive(Parser)]
 #[command(version)]
@@ -14,20 +16,34 @@ enum Commands {
     Rm { key: String },
 }
 
-fn main() {
+fn main() -> Result<()> {
     let cli = Cli::parse();
+    let mut store = KvStore::open(&std::env::current_dir()?).expect("open kvs.log");
     match cli.command {
         Commands::Get { key } => {
-            eprintln!("unimplemented");
-            std::process::exit(1);
+            match store.get(key).expect("get kv") {
+                Some(value) => {
+                    println!("{}", value);
+                    Ok(())
+                },
+                None => {
+                    println!("Key not found");
+                    Ok(())
+                }
+            }
         }
         Commands::Set { key, value } => {
-            eprintln!("unimplemented");
-            std::process::exit(1);
+            store.set(key, value)
         }
         Commands::Rm { key } => {
-            eprintln!("unimplemented");
-            std::process::exit(1);
+            match store.remove(key) {
+                Ok(_) => Ok(()),
+                Err(KvError::KeyNotFound) => {
+                    println!("Key not found");
+                    Err(KvError::KeyNotFound)
+                }
+                Err(other) => Err(other),
+            }
         }
     }
 }
