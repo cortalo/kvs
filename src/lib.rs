@@ -24,6 +24,7 @@ pub struct LogPointer {
 }
 
 pub struct KvStore {
+    path: PathBuf,
     file: File,
     log_path: PathBuf,
     map: HashMap<String, LogPointer>,
@@ -65,7 +66,7 @@ impl KvStore {
             line.clear();
         }
 
-        Ok(KvStore{file, log_path, map, cur_offset: offset})
+        Ok(KvStore{path: path.to_path_buf(), file, log_path, map, cur_offset: offset})
     }
     pub fn set(&mut self, key: String, value: String) -> Result<()> {
         let command = Command::Set(key.clone(), value.clone());
@@ -77,6 +78,32 @@ impl KvStore {
         writer.write(serialize.as_bytes())?;
         writer.write(b"\n")?;
         self.cur_offset += serialize.len() as u64 + 1;
+        drop(writer);
+        if self.cur_offset > 100000 {
+            let new_log_path = self.path.join("kvs.log.1");
+            let new_file = OpenOptions::new().create(true).append(true).open(&new_log_path)?;
+            let mut writer = BufWriter::new(&new_file);
+            let mut reader = BufReader::new(File::open(&self.log_path)?);
+            let mut offset: u64 = 0;
+            let mut map: HashMap<String, LogPointer> = HashMap::new();
+            for (k, ptr) in &self.map {
+                reader.seek(SeekFrom::Start(ptr.offset)).expect("seek failed");
+                let mut buf = vec![0u8; ptr.len as usize];
+                reader.read_exact(&mut buf).expect("read exact failed");
+                writer.write(buf.as_slice())?;
+                writer.write(b"\n")?;
+                map.insert(k.clone(), LogPointer{offset, len: ptr.len});
+                offset += ptr.len + 1;
+            }
+            self.map = map;
+            self.cur_offset = offset;
+            writer.flush()?;
+            drop(writer);
+            drop(new_file);
+            std::fs::remove_file(&self.log_path)?;
+            std::fs::rename(&new_log_path, &self.log_path)?;
+            self.file = OpenOptions::new().append(true).open(&self.log_path)?;
+        }
         Ok(())
     }
     pub fn get(&self, key: String) -> Result<Option<String>> {
