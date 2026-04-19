@@ -52,6 +52,7 @@ fn cli_rm_non_existent_key() {
 // `kvs set <KEY> <VALUE>` should print nothing and exit with zero.
 #[test]
 fn cli_set() {
+    let _ = env_logger::try_init(); // silently fails if already initialized
     let temp_dir = TempDir::new().expect("unable to create temporary working directory");
     Command::cargo_bin("kvs")
         .unwrap()
@@ -64,6 +65,7 @@ fn cli_set() {
 
 #[test]
 fn cli_get_stored() -> Result<()> {
+    let _ = env_logger::try_init(); // silently fails if already initialized
     let temp_dir = TempDir::new().expect("unable to create temporary working directory");
 
     let mut store = KvStore::open(temp_dir.path())?;

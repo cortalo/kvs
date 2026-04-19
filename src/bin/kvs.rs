@@ -17,6 +17,7 @@ enum Commands {
 }
 
 fn main() -> Result<()> {
+    env_logger::init();
     let cli = Cli::parse();
     let mut store = KvStore::open(&std::env::current_dir()?).expect("open kvs.log");
     match cli.command {
